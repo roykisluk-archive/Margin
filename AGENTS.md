@@ -1,4 +1,4 @@
-# Margin Questions — rules for agents
+# Margin — rules for agents
 
 What this is: a claude.ai artifact page (`index.html`, with `py/worker.js` running Python in a web worker), its publish
 steps (`README.md`), and `tools/pack.py`, which rebuilds the packed files the page needs.

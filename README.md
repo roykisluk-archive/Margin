@@ -1,4 +1,4 @@
-# Margin Questions
+# Margin
 
 A PDF reader with Claude beside it. You draw a box around an equation, a table or a paragraph, ask a question, and
 the answer is pinned in the margin next to the box. Notes are saved with the paper, an answer can draw a plot with
@@ -22,15 +22,15 @@ PDFs are services that claude.ai gives the page; there is no server of its own a
 
 1. Clone this repository and rebuild the packed files:
    ```
-   git clone <this repository's URL> MarginQuestions
-   cd MarginQuestions
+   git clone <this repository's URL> Margin
+   cd Margin
    python3 tools/pack.py
    ```
    It downloads Pyodide 0.26.4 (about 60 MB) and writes `py/` and `fonts/note-font.json`. It ends with one `ok` line
    per file and exits with an error if any file differs from the copy that was tested (`tools/expected.sha256`).
 2. In Claude Code, from this folder, ask:
 
-   > Publish Margin Questions as a new artifact. The page is `index.html`; its capabilities are in
+   > Publish Margin as a new artifact. The page is `index.html`; its capabilities are in
    > `capabilities.json`. Its supporting files, each at the same path: `py/worker.js`, `py/pyodide.js`,
    > `py/pyodide.asm.js`, `py/pyodide.asm.wasm`, `py/pyodide-lock.json`, every file in `py/data/`,
    > `fonts/note-font.json` and `fonts/LICENSE-DejaVu.txt`; and `NOTICE` published as
@@ -51,7 +51,7 @@ make an editor, read or write them. Sharing the link with a viewer shows them an
 For a document you are writing (slides, a draft), not one you are reading. Switch on **Edit mode** in the header, draw
 a box over what should change and type the change ("cut this to one line"). The box is saved in orange and nothing is
 asked: the page calls no model. Then ask Claude Code, in the folder that holds the document's source, to apply your
-Margin Questions edits on that PDF. A box you add to later opens again.
+Margin edits on that PDF. A box you add to later opens again.
 
 What Claude Code reads and writes, with the `ArtifactData` tool on your copy's URL:
 

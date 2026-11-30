@@ -1,4 +1,4 @@
-Margin Questions bundles or rebuilds the third-party parts below, all unmodified. The page itself (index.html,
+Margin bundles or rebuilds the third-party parts below, all unmodified. The page itself (index.html,
 py/worker.js) and tools/pack.py are under the MIT licence in LICENSE.
 
 In this repository

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Margin Questions</title>
+<title>Margin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
@@ -195,7 +195,7 @@ input[type=file] { display: none; }
   <header class="bar">
     <button class="btn ghost" id="sideBtn" title="Show or hide the notes list" aria-label="Toggle notes list">☰</button>
     <a class="btn" id="backLink" hidden>← Back</a>
-    <div class="brand"><span class="dot" aria-hidden="true"></span>Margin Questions</div>
+    <div class="brand"><span class="dot" aria-hidden="true"></span>Margin</div>
     <select class="btn" id="paperSel" aria-label="Paper" hidden></select>
     <button class="btn" id="openBtn">Open PDF…</button>
     <div class="zoom">
@@ -422,7 +422,7 @@ async function openPaper(paper, buf, page) {
   S.paper = paper; S.notes.clear(); S.openIds.clear(); S.cropCache.clear(); S.activeId = null;
   LS.set("mq.last", paper.id);
   fillPaperSelect();
-  document.title = (paper.name ? paper.name + " · " : "") + "Margin Questions";
+  document.title = (paper.name ? paper.name + " · " : "") + "Margin";
   $("pages").innerHTML = "";
   centerMsg("Opening " + (paper.name || "PDF") + "…");
   try {
