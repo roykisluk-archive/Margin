@@ -6,7 +6,7 @@ Python, and you can export the PDF with your notes written into its margins. It 
 
 It is a page on claude.ai, and you run your own copy of it on your own account. Its sibling is Model Builder (a
 skill and page that tutor you through building an economic model), and both come from the same author as
-ResearchRoom (a dashboard for an empirical research project).
+Ceteris (a dashboard for an empirical research project).
 
 ## Why it needs Claude
 

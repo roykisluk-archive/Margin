@@ -9,7 +9,7 @@ steps (`README.md`), and `tools/pack.py`, which rebuilds the packed files the pa
   paths, private repositories or machines, artifact links of anyone's own copy, or anyone's papers and notes.
   `tools/clean-check.sh` checks files and history against a deny-list kept outside the repository; `tools/pre-push`
   runs it (install: `ln -s ../../tools/pre-push .git/hooks/pre-push`). `tools/clean-check.sh` is a copy of
-  ResearchRoom's; change it there first.
+  Ceteris's; change it there first.
 - No base64 in git. The packed files (`py/pyodide*`, `py/data/`, `fonts/note-font.json`) are build output: the
   host serves neither `.whl` nor `.zip`, so `pack.py` writes them as base64 text in JSON strings, and base64 matches
   deny-list patterns by chance.

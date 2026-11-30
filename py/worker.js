@@ -1,4 +1,4 @@
-/* Python worker for Margin Questions: runs matplotlib code and returns a PNG. */
+/* Python worker for Margin: runs matplotlib code and returns a PNG. */
 const step = (msg) => postMessage({ type: "progress", msg });
 const BASE = new URL("./", self.location.href).href;
 
