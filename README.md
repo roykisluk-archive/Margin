@@ -31,7 +31,8 @@ PDFs are services that claude.ai gives the page; there is no server of its own a
 2. In Claude Code, from this folder, ask:
 
    > Publish Margin as a new artifact. The page is `index.html`; its capabilities are in
-   > `capabilities.json`. Its supporting files, each at the same path: `py/worker.js`, `py/pyodide.js`,
+   > `capabilities.json`. Its supporting files, each at the same path: `reader.js`, `reader.css`, `tree.js`,
+   > `py/worker.js`, `py/pyodide.js`,
    > `py/pyodide.asm.js`, `py/pyodide.asm.wasm`, `py/pyodide-lock.json`, every file in `py/data/`,
    > `fonts/note-font.json` and `fonts/LICENSE-DejaVu.txt`; and `NOTICE` published as
    > `NOTICE.txt`. One publish carries at most 64 MB and this is about 65 MB, so leave out the four files in
@@ -44,7 +45,7 @@ make an editor, read or write them. Sharing the link with a viewer shows them an
 
 ## Updating
 
-`git pull`, run `python3 tools/pack.py` again, and republish `index.html` (and any changed file) to the same URL.
+`git pull`, run `python3 tools/pack.py` again, and republish `index.html`, `reader.js`, `reader.css`, `tree.js` (and any changed file) to the same URL.
 
 ## Edit mode
 
@@ -69,7 +70,7 @@ Rebuilding the document changes the PDF, so open the new build as a new paper fo
 ## Inside another artifact
 
 The page can be the PDF reader of another claude.ai artifact of yours. Publish `index.html` there under another name
-(say `reader.html`) with the files from step 2 above, add this page's capabilities to that artifact's own, and send the
+(say `reader.html`) with the files from step 2 above (`reader.js`, `reader.css` and `tree.js` included), add this page's capabilities to that artifact's own, and send the
 viewer to it from the main page:
 
 ```
@@ -82,6 +83,19 @@ location.assign("reader.html#" + new URLSearchParams({ file: "papers/smith-2020.
 
 The PDF is saved in the paper list like an uploaded one, so its notes and margin answers come back the next time.
 They are stored in the artifact that holds the page.
+
+## The reader as one unit
+
+`reader.js` (with `reader.css`) is the whole reader. `index.html` only mounts it on the full page:
+
+```
+const reader = MarginReader.mount(document.getElementById("app"));   // options: picker, notesList, back, title
+reader.start();                                                      // the PDF named in #file=…, else the last one
+```
+
+Another page of the same artifact can mount it into any element of its own and open a published PDF with
+`reader.openFile(MarginReader.parseOpenHash("#file=papers/smith-2020.pdf"))`. Every style is scoped under the
+`.mr` class the element gets. `tree.js` holds the chat tree that answers can branch from.
 
 ## Limits
 

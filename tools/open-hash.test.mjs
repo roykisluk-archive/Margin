@@ -1,12 +1,12 @@
 // Run: node --test tools/open-hash.test.mjs
-// Loads parseOpenHash from the marked block in index.html, so the page stays one file.
+// Loads parseOpenHash from the marked block in reader.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const html = readFileSync(new URL("../reader.js", import.meta.url), "utf8");
 const block = html.match(/\/\* open-hash:start \*\/([\s\S]*?)\/\* open-hash:end \*\//);
-assert.ok(block, "index.html has no open-hash block");
+assert.ok(block, "reader.js has no open-hash block");
 const parseOpenHash = new Function(block[1] + "; return parseOpenHash;")();
 
 test("a full hash", () => {

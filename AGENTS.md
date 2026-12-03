@@ -1,6 +1,7 @@
 # Margin — rules for agents
 
-What this is: a claude.ai artifact page (`index.html`, with `py/worker.js` running Python in a web worker), its publish
+What this is: a claude.ai artifact page (`index.html`, a thin page that mounts the reader in `reader.js` + `reader.css`;
+`tree.js` is the branching chat; `py/worker.js` runs Python in a web worker), its publish
 steps (`README.md`), and `tools/pack.py`, which rebuilds the packed files the page needs.
 
 ## Rules
@@ -58,3 +59,10 @@ Newest at the bottom. Each entry: symptom → root cause → fix.
   the second page got `window.claude` but saved nothing to the database in the 8 seconds watched; not looked into.
   Such a paper has `file` instead of `assetId` in its `papers` document, and its id is made from the path, so opening
   it again finds the same notes.
+- 2026-12-03. Carrel became one page that shows PDFs in place, so the reader had to mount inside another page. The
+  script moved from `index.html` into `reader.js` (`MarginReader.mount(element, options)`), its DOM looked up inside
+  the element (`data-r` names, not page-wide ids: Carrel also has an `#app`), its styles scoped under `.mr` (colours set
+  on `.mr`, not `:root`), its page-wide listeners limited to clicks inside it, and its narrow layout switched by the
+  element's width, not the window's. `index.html` is now a thin page; `parseOpenHash` and its markers live in
+  `reader.js`. Behaviour unchanged, checked in a local preview: open by address, box + ask, margin note and its
+  editor, export, edit mode. Python plots were not run locally (the packed files are not in git).
