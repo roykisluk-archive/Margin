@@ -89,9 +89,9 @@ function mount(host, opts) {
   $("modelSel").value = S.model;
   $("modelSel").onchange = (e) => { S.model = e.target.value; LS.set("mq.model", S.model); };
 
-  S.concise = !!LS.get("mq.concise", false);
+  S.concise = !!LS.get("mq.concise2", true);   // concise by default (a new key, so an old "off" does not stick)
   $("concise").checked = S.concise;
-  $("concise").onchange = (e) => { S.concise = e.target.checked; LS.set("mq.concise", S.concise); };
+  $("concise").onchange = (e) => { S.concise = e.target.checked; LS.set("mq.concise2", S.concise); };
 
   S.edit = !!LS.get("mq.edit", false);
   $("editMode").checked = S.edit;

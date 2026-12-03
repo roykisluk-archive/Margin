@@ -66,3 +66,7 @@ Newest at the bottom. Each entry: symptom → root cause → fix.
   element's width, not the window's. `index.html` is now a thin page; `parseOpenHash` and its markers live in
   `reader.js`. Behaviour unchanged, checked in a local preview: open by address, box + ask, margin note and its
   editor, export, edit mode. Python plots were not run locally (the packed files are not in git).
+- 2026-12-03 — Concise is the default. Symptom: answers came long unless the box was ticked. Cause: `mq.concise`
+  defaulted to off, and a stored "off" would keep it off even after a default change. Fix: the setting moved to a
+  new key, `mq.concise2`, which defaults to on. A page that embeds the reader can hide the reader's name with
+  `.brand { display: none }` (Carrel does); the reader itself is unchanged there.
