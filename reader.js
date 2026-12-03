@@ -57,7 +57,8 @@ const MARKUP = `
   <div class="banner" data-r="banner" hidden></div>
   <div class="pages" data-r="pages"></div>
   <div class="center-msg" data-r="center"><div class="box"><h1>Loading…</h1></div></div>
-</main>`;
+</main>
+<aside class="tcol" data-r="tcol" hidden><div class="tcol-empty">Pick a box on the page, or draw one around a passage. Its questions show here.</div></aside>`;
 
 function mount(host, opts) {
   opts = { picker: true, notesList: true, back: true, title: true, ...(opts || {}) };
@@ -669,7 +670,7 @@ function mount(host, opts) {
     const app = host;
     if (host.classList.contains("narrow")) app.classList.toggle("side-open");
     else LS.set("mq.sideHidden", app.classList.toggle("no-side"));
-    setTimeout(() => { for (const id of S.openIds) placeCard(S.notes.get(id)); }, 0);
+    setTimeout(setLayout, 0);
   };
 
   /* ---------- text ---------- */
@@ -816,7 +817,7 @@ function mount(host, opts) {
   function dragByHeader(el, handle, p, note) {
     let st = null;
     handle.addEventListener("pointerdown", (e) => {
-      if (e.target.closest("button")) return;
+      if (e.target.closest("button") || host.classList.contains("wide")) return;
       e.preventDefault();
       st = { x: e.clientX, y: e.clientY, l: el.offsetLeft, t: el.offsetTop };
       handle.setPointerCapture(e.pointerId); handle.style.cursor = "grabbing";
@@ -858,7 +859,7 @@ function mount(host, opts) {
     S.notes.set(n.id, n);
     drawMark(n);
     openCard(n);
-    ask(n, question, plot);
+    ask(n, question, plot, null);
   }
   /* Edit mode: a change request for Claude Code. Saved as it is; the page asks no model.
      Claude Code reads notes with kind "edit" and done false, applies them, then appends an
@@ -894,6 +895,7 @@ function mount(host, opts) {
     S.activeId = n.id; renderList();
   }
   function openCard(n) {
+    if (host.classList.contains("wide")) for (const id of [...S.openIds]) if (id !== n.id) closeCard(S.notes.get(id));   // one box in the column
     S.openIds.add(n.id);
     if (!n.cardEl) buildCard(n);
     placeCard(n); bringFront(n); syncMarkState(n);
@@ -904,7 +906,13 @@ function mount(host, opts) {
     if (S.activeId === n.id) S.activeId = null;
     syncMarkState(n); renderList();
   }
-  function placeCard(n) { if (!n || !n.cardEl) return; const p = S.pages[n.page - 1]; positionBox(n.cardEl, p, n.rect, n.pos); }
+  function placeCard(n) {
+    if (!n || !n.cardEl) return;
+    if (host.classList.contains("wide")) { n.cardEl.style.cssText = ""; if (n.cardEl.parentElement !== $("tcol")) $("tcol").append(n.cardEl); return; }
+    const p = S.pages[n.page - 1];
+    if (n.cardEl.parentElement !== p.overlay) p.overlay.append(n.cardEl);
+    positionBox(n.cardEl, p, n.rect, n.pos);
+  }
   function buildCard(n) {
     const p = S.pages[n.page - 1];
     const el = document.createElement("div");
@@ -922,12 +930,13 @@ function mount(host, opts) {
           <button class="btn" data-x="stop" hidden>Stop</button>
           <button class="btn" data-x="retry" hidden>Retry</button>
           <button class="btn primary" data-x="send" title="${n.kind !== "edit" && S.toolsOK ? MOD + "↵ asks with a plot" : ""}">${n.kind === "edit" ? "Save" : "Ask"}</button></div>
-      </div>`;
+      </div>`.replace(/<div class="followup">[\s\S]*$/, n.kind === "edit" ? "$&" : "");
     p.overlay.appendChild(el);
     stopDrawing(el);
     el.addEventListener("pointerdown", () => bringFront(n));
     n.cardEl = el;
-    const ta = el.querySelector("textarea");
+    if (n.kind !== "edit") mountTree(n);
+    const ta = el.querySelector(".followup textarea");
     const send = (plot) => {
       if (n.kind === "edit") { // more instructions for the same edit; it is open again until Claude Code applies it
         const t = ta.value.trim(); if (!t) return;
@@ -938,13 +947,14 @@ function mount(host, opts) {
       const q = ta.value.trim(); if (!q || n.pending || !S.sample) return;
       ta.value = ""; ask(n, q, !!plot);
     };
-    el.querySelector('[data-x="send"]').onclick = () => send(false);
-    ta.addEventListener("keydown", (e) => { if (isSendKey(e)) { e.preventDefault(); send(wantsPlotKey(e)); } if (e.key === "Escape") closeCard(n); });
+    if (ta) {
+      el.querySelector('[data-x="send"]').onclick = () => send(false);
+      ta.addEventListener("keydown", (e) => { if (isSendKey(e)) { e.preventDefault(); send(wantsPlotKey(e)); } if (e.key === "Escape") closeCard(n); });
+      el.querySelector('[data-x="stop"]').onclick = () => n.ctl && n.ctl.abort();
+    }
     el.querySelector('[data-x="close"]').onclick = () => closeCard(n);
-    el.querySelector('[data-x="stop"]').onclick = () => n.ctl && n.ctl.abort();
-    el.querySelector('[data-x="retry"]').onclick = () => { if (!n.pending) runAsk(n); };
     const mb = el.querySelector('[data-x="margin"]');
-    if (mb) mb.onclick = () => { if (!n.pending && S.sample) ask(n, "Write a short margin note for this spot, based on what we discussed.", false); };
+    if (mb) mb.onclick = () => { if (!n.pending && S.sample) ask(n, "Write a short margin note for this spot, based on what we discussed.", false, followAnswer(n)); };
     el.querySelector('[data-x="copy"]').onclick = async () => {
       const last = [...n.messages].reverse().find((m) => m.role === "assistant");
       try { await navigator.clipboard.writeText(last ? last.content : ""); toast("Answer copied (Markdown with LaTeX)."); } catch { toast("Copy didn't work here."); }
@@ -957,8 +967,37 @@ function mount(host, opts) {
     dragByHeader(el, el.querySelector("header"), p, n);
     renderThread(n);
   }
+  // A box's questions as a tree (MarginTree): any answer can start a branch.
+  function mountTree(n) {
+    const box = document.createElement("div"); box.className = "q";
+    box.textContent = "The marked area on p. " + n.page;
+    n.V = MarginTree.view({
+      look: () => "nested", root: () => box, rootTitle: "Box " + n.num,
+      answer: (t) => {
+        const w = document.createElement("div"), a = document.createElement("div"); a.className = "ans";
+        renderMD(a, t.content || "", true, t.figures || []); w.append(a);
+        if (t.model) { const by = document.createElement("div"); by.className = "by"; by.textContent = t.model; w.append(by); }
+        return w;
+      },
+      placeholder: (id) => (id == null ? "Ask a new question about this box…" : "Ask a follow-up…"),
+      ask: (id, q, quote, mod) => askFrom(n, id, q, quote, !!(mod && S.toolsOK)),
+      retry: (node) => runAsk(n, node.id),
+      canAsk: () => !!S.sample && !n.full,
+      state: (node) => (n.pending && n.pendingTurn === node.id ? "running" : ""),
+      noAnswer: (node) => n.errors && n.errors.get(node.id),
+      stop: () => n.ctl && n.ctl.abort(),
+      focus: LS.get("mq.focus." + n.id, null) || newestAnswered(n),
+      onFocus: (f) => { LS.set("mq.focus." + n.id, f); notify(); },
+    });
+    n.cardEl.querySelector(".thread").append(n.V.el);
+  }
+  function newestAnswered(n) {
+    const t = MarginTree.build(n.messages), a = [...t.turns].reverse().find((m) => m.role === "assistant");
+    return a ? (t.nodes.get(a.parent) || t.get(a.id) || {}).id || null : null;
+  }
   function renderThread(n) {
     const el = n.cardEl; if (!el) return;
+    if (n.V) { n.V.draw(n.messages); return; }
     const th = el.querySelector(".thread");
     const pairs = [];
     for (let i = 0; i < n.messages.length; i++) {
@@ -1012,11 +1051,27 @@ function mount(host, opts) {
     const body = { paperId: n.paperId, page: n.page, rect: n.rect, num: n.num, messages: n.messages, useHistory: !!n.useHistory, createdAt: n.createdAt, updatedAt: n.updatedAt };
     if (n.pos) body.pos = n.pos;
     if (n.kind === "edit") { body.kind = "edit"; body.done = !!n.done; }
+    // ponytail: one notes document holds a box's whole tree and is capped at 256 KiB; chunk documents like
+    // Carrel's chatStore are the upgrade path if boxes outgrow it. Near the cap, new questions stop.
+    const size = new TextEncoder().encode(JSON.stringify(body)).length;
+    if (size > 225000 && !n.full) { n.full = true; toast("Box " + n.num + " is nearly full. Draw a new box to keep asking."); if (n.V) n.V.redraw(); }
+    if (size > 260000) { toast("Box " + n.num + " is full, so the last change wasn't saved."); return; }
     n.saving = (n.saving || Promise.resolve()).then(() => S.db.collection("notes").doc(n.id).set(body)).catch((e) => {
       toast(e && e.code === "quota_exceeded" ? "Storage is full, so this note wasn't saved." : "This note didn't save. It stays here until you reload.");
     });
   }
+  function showNote(n, nodeId) {
+    openCard(n);
+    const p = S.pages[n.page - 1];
+    const v = $("viewer");
+    const top = p.el.offsetTop + n.rect.y * p.el.clientHeight - 90;
+    v.scrollTo({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    host.classList.remove("side-open");
+    if (nodeId !== undefined && n.V) n.V.setFocus(nodeId);
+  }
+  function notify() { if (opts.onChange) opts.onChange(); }
   function renderList() {
+    notify();
     const list = $("noteList");
     const notes = [...S.notes.values()].sort((a, b) => a.page - b.page || a.rect.y - b.rect.y);
     $("notesHead").textContent = notes.length ? `Notes (${notes.length})` : "Notes";
@@ -1029,14 +1084,7 @@ function mount(host, opts) {
       const q = (n.messages[0] && n.messages[0].content) || "Explain this passage";
       const meta = isEdit ? (n.done ? " · edit applied" : " · edit") : n.messages.length > 2 ? " · " + Math.ceil(n.messages.length / 2) + " questions" : "";
       b.innerHTML = `<span class="num">${n.num}</span><span class="pg">Page ${n.page}${meta}</span><span class="q">${esc(q)}</span>`;
-      b.onclick = () => {
-        openCard(n);
-        const p = S.pages[n.page - 1];
-        const v = $("viewer");
-        const top = p.el.offsetTop + n.rect.y * p.el.clientHeight - 90;
-        v.scrollTo({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-        host.classList.remove("side-open");
-      };
+      b.onclick = () => showNote(n);
       list.appendChild(b);
     }
   }
@@ -1161,7 +1209,7 @@ function mount(host, opts) {
     S.cropCache.set(n.id, blob);
     return blob;
   }
-  function buildFirstTurn(n) {
+  function buildFirstTurn(n, first) {
     const p = S.pages[n.page - 1];
     const region = regionText(p, n.rect);
     let earlier = "";
@@ -1204,7 +1252,7 @@ function mount(host, opts) {
     : "- Keep it compact, usually under 250 words, unless the question needs a derivation."}
   - No preamble, no restating the question.${marginRules(n)}
 
-  The reader's question about the marked area: ${n.messages[0].content || "(none — explain what the marked passage says and why it is there)"}`;
+  The reader's question about the marked area: ${first.content || "(none — explain what the marked passage says and why it is there)"}`;
   }
   function marginRules(n) {
     if (!S.toolsOK) return "";
@@ -1219,16 +1267,19 @@ function mount(host, opts) {
   - Write it like a pen note in the margin: terse, no full sentences needed, e.g. "ρ = 1/β − 1: discount rate implied by β".
   - If you add one, end your answer with one short line saying so.${here ? `\n- Margin notes already on this page (do not repeat them):\n${here}` : ""}`;
   }
-  function buildInput(n) {
-    const turns = n.messages.map((m) => ({ role: m.role, content: m.content || " " }));
-    turns[0] = { role: "user", content: buildFirstTurn(n) };
+  // What Claude is sent for question turnId: the turns on the path from the box to it. Sibling branches never go.
+  function buildInput(n, turnId) {
+    const node = MarginTree.build(n.messages).get(turnId);
+    const msgs = [...MarginTree.build(n.messages).pathTurns(node.parent), node.q];
+    const turns = msgs.map((m) => ({ role: m.role, content: (m.role === "user" ? MarginTree.withQuote(m.content, m.quote) : m.content) || " " }));
+    turns[0] = { role: "user", content: buildFirstTurn(n, msgs[0]) };
     const last = turns.length - 1;
     if (last > 0 && turns[last].role === "user") {
       turns[last] = { role: "user", content: turns[last].content + (S.concise ? "\n\n(Answer concisely: 2 to 4 short sentences.)" : "\n\n(Answer at normal length.)") };
     }
-    if (wantsPlot(n)) turns[last] = { role: "user", content: turns[last].content + PLOT_RULES };
+    if (wantsPlot(node.q)) turns[last] = { role: "user", content: turns[last].content + PLOT_RULES };
     // earlier figures: tell Claude what they showed, in words
-    n.messages.forEach((m, i) => {
+    msgs.forEach((m, i) => {
       if (m.role === "assistant" && m.figures && m.figures.length) {
         turns[i] = { role: "assistant", content: turns[i].content.replace(FIG_RE, (_, k) => {
           const f = m.figures.find((x) => x.n === +k); return `[figure ${k} was shown: ${f && f.caption ? f.caption : "a plot"}]`; }) };
@@ -1236,8 +1287,7 @@ function mount(host, opts) {
     });
     return turns;
   }
-  function wantsPlot(n) {
-    const m = n.messages[n.messages.length - 1];
+  function wantsPlot(m) {   // m: the question asked
     return !!(S.toolsOK && !PY.broken && m && m.role === "user" && (m.plot || PLOT_WORDS.test(m.content || "")));
   }
   function errText(code) {
@@ -1264,21 +1314,41 @@ function mount(host, opts) {
     }
     return msg;
   }
-  function ask(n, question, plot) {
-    const msg = { role: "user", content: question };
+  // parent: the id of the answer asked from (null: from the box itself). quote: a passage of that answer.
+  function ask(n, question, plot, parent, quote) {
+    if (n.pending) { toast("One answer at a time on a box: wait for this one, or press Stop."); return; }
+    const msg = { role: "user", content: question, id: MarginTree.newId(), parent: parent || null };
+    if (quote) msg.quote = quote;
     if (plot) msg.plot = true;
     n.messages.push(msg);
     save(n);
-    runAsk(n);
+    runAsk(n, msg.id);
   }
-  async function runAsk(n) {
-    if (!S.sample) return;
-    const plot = wantsPlot(n);
+  // Ask from a node of the box's tree (its user-turn id; null = the box).
+  function askFrom(n, nodeId, question, quote, plot) {
+    const t = MarginTree.build(n.messages), parent = nodeId == null ? null : t.get(nodeId) && t.get(nodeId).a && t.get(nodeId).a.id;
+    if (nodeId != null && !parent) return;
+    ask(n, question, plot, parent, quote);
+  }
+  // The answer a follow-up hangs from by default: the one in focus, else the newest.
+  function followAnswer(n) {
+    const t = MarginTree.build(n.messages), f = n.V && n.V.focus && t.get(n.V.focus);
+    if (f && f.a) return f.a.id;
+    const last = [...t.turns].reverse().find((m) => m.role === "assistant");
+    return last ? last.id : null;
+  }
+  async function runAsk(n, turnId) {
+    if (!S.sample || n.pending) return;
+    const node = MarginTree.build(n.messages).get(turnId);
+    if (!node || !node.q || node.a) return;
+    const plot = wantsPlot(node.q);
     const figs = [];
-    n.pending = true; n.streaming = ""; n.error = null; n.ctl = new AbortController(); n.liveFigs = figs;
+    n.pending = true; n.pendingTurn = turnId; n.streaming = ""; n.error = null; n.ctl = new AbortController(); n.liveFigs = figs;
+    if (n.errors) n.errors.delete(turnId);
     n.status = plot ? "Thinking about the plot… this can take a minute." : "";
     if (plot) pyWorker(); // start loading Python while Claude thinks
     syncMarkState(n); renderThread(n); renderList();
+    if (n.V) { n.V.setFocus(turnId); n.liveEl = n.V.liveEl(turnId); if (n.liveEl) { n.liveEl.classList.add("ans"); n.statusEl = n.liveEl.querySelector(".tq-note"); } }
     let lastTypeset = 0;
     const rerender = () => { if (n.liveEl && n.liveEl.isConnected) renderMD(n.liveEl, n.streaming || "", true, figs); };
     try {
@@ -1300,21 +1370,22 @@ function mount(host, opts) {
       if (S.toolsOK) tools.push(makeMarginTool(n, { k: 0 }));
       if (plot) tools.push(makePlotTool(n, figs, rerender));
       if (tools.length) opts.tools = tools;
-      const res = await S.sample(buildInput(n), opts);
+      const res = await S.sample(buildInput(n, turnId), opts);
       const by = (res.modelApplied === M.id ? M.label
         : "Answered by a " + (res.modelTierApplied === "complex" ? "top-tier" : res.modelTierApplied === "quick" ? "fast" : "standard") + " model (" + M.label + " wasn't available)") + (S.concise ? " · concise" : "");
-      n.messages.push(withFigs({ role: "assistant", model: by, content: res.text + (res.truncated ? "\n\n*(The answer was cut short. Ask a narrower follow-up for the rest.)*" : "") }, figs));
+      n.messages.push(withFigs({ role: "assistant", id: MarginTree.newId(), parent: turnId, model: by, content: res.text + (res.truncated ? "\n\n*(The answer was cut short. Ask a narrower follow-up for the rest.)*" : "") }, figs));
     } catch (e) {
       const code = e && e.code;
       if (e && e.text && code !== "refused") {
-        n.messages.push(withFigs({ role: "assistant", content: e.text + "\n\n*(" + (code === "cancelled" ? "Stopped" : "Interrupted") + " here.)*" }, figs));
+        n.messages.push(withFigs({ role: "assistant", id: MarginTree.newId(), parent: turnId, content: e.text + "\n\n*(" + (code === "cancelled" ? "Stopped" : "Interrupted") + " here.)*" }, figs));
       } else {
         n.error = errText(code);
         if (code === "tools_unavailable") { S.toolsOK = false; n.error = "Plots aren't available in this view. Press Retry to get an answer without one."; }
       }
       if (code === "images_unavailable") { S.imagesOK = false; n.error = "Images can't be sent from this view. Press Retry to ask with text only."; }
     }
-    n.pending = false; n.streaming = ""; n.ctl = null; n.status = ""; n.liveFigs = null;
+    if (n.error) (n.errors || (n.errors = new Map())).set(turnId, n.error);
+    n.pending = false; n.pendingTurn = null; n.streaming = ""; n.ctl = null; n.status = ""; n.liveFigs = null; n.liveEl = n.statusEl = null;
     save(n);
     syncMarkState(n); renderThread(n); renderList();
   }
@@ -1325,7 +1396,7 @@ function mount(host, opts) {
   /* click anywhere outside an answer card minimizes it (its numbered box stays on the page) */
   document.addEventListener("pointerdown", (e) => {
     const t = e.target;
-    if (!(t instanceof Element) || !host.contains(t) || t.closest(".card, .mark, .composer, header.bar, .toast")) return;
+    if (!(t instanceof Element) || !host.contains(t) || host.classList.contains("wide") || t.closest(".card, .mark, .composer, header.bar, .toast")) return;
     for (const id of [...S.openIds]) closeCard(S.notes.get(id));
     if (S.composer && !S.composer.el.querySelector("textarea").value.trim()) closeComposer(true);
   });
@@ -1357,12 +1428,18 @@ function mount(host, opts) {
     return loadScript(PDFJS + "pdf.min.js").then(() => loadScript(PDFJS + "pdf.worker.min.js")).then(setWorker);
   }
   // The host's own width decides the narrow layout (the reader may sit beside another page's list).
-  new ResizeObserver(() => {
-    const narrow = host.clientWidth <= 820;
-    if (narrow === host.classList.contains("narrow")) return;
-    host.classList.toggle("narrow", narrow);
+  // Wide: the paper on the left, the tree of the chosen box in a column on the right. Otherwise cards float on the page.
+  function setLayout() {
+    host.classList.toggle("narrow", host.clientWidth <= 820);
+    const side = host.classList.contains("no-side") || host.classList.contains("narrow") ? 0 : $("side").getBoundingClientRect().width;
+    const wide = host.clientWidth - side >= 960;   // room for the paper and a column; an upright iPad gets floating cards
+    if (wide !== host.classList.contains("wide")) {
+      host.classList.toggle("wide", wide); $("tcol").hidden = !wide;
+      if (wide) for (const id of [...S.openIds]) if (id !== S.activeId) closeCard(S.notes.get(id));
+    }
     for (const id of S.openIds) placeCard(S.notes.get(id));
-  }).observe(host);
+  }
+  new ResizeObserver(setLayout).observe(host);
   if (!opts.picker) $("openBtn").hidden = true;
   if (!opts.notesList) { host.classList.add("no-side"); $("sideBtn").hidden = true; }
 
@@ -1406,6 +1483,12 @@ function mount(host, opts) {
     paper: () => S.paper,
     async openPaperById(id, page) { if (!(await ready)) return; const p = S.papers.find((x) => x.id === id); if (p) return openPaper(p, null, page); },
     pickFile: () => $("fileIn").click(),
+    // for a host's map: the boxes of the open paper in page order, and putting a box (and one of its turns) in focus
+    notes: () => [...S.notes.values()].sort((a, b) => a.page - b.page || a.rect.y - b.rect.y),
+    activeId: () => S.activeId,
+    noteFocus: (id) => { const n = S.notes.get(id); return n && n.V ? n.V.focus : LS.get("mq.focus." + id, null); },
+    focus(noteId, nodeId) { const n = S.notes.get(noteId); if (n) showNote(n, nodeId); },
+    layout: setLayout,
     typesetAll: typesetAllLater,
   };
 }

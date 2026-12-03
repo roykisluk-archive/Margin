@@ -176,3 +176,14 @@
 .mr.narrow.side-open .side { display: flex; position: fixed; z-index: 20; top: 50px; bottom: 0; left: 0; width: 290px; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
 .mr.narrow .hint { display: none; }
 .mr.narrow .page .pnum { display: none; }
+/* Wide: the tree of the chosen box in a column beside the paper (set by the reader from its own width) */
+.mr.wide { grid-template-columns: var(--side-w, 290px) minmax(0, 1fr) minmax(320px, 36%); }
+.mr.wide.no-side, .mr.wide.narrow { grid-template-columns: 0 minmax(0, 1fr) minmax(320px, 40%); }
+.mr > .tcol { grid-column: 3; grid-row: 2; min-width: 0; overflow: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 12px; }
+.mr .tcol .card { position: static; width: auto; max-width: none; box-shadow: none; }
+.mr .tcol .card header { cursor: default; }
+.mr .tcol .thread { max-height: none; }
+.mr .tcol-empty { color: var(--muted); padding: 6px 4px; }
+.mr .thread .tq { padding: 8px 0; }
+.mr .thread > .tq > .tq-rootnode > .q { margin: 0; }
+.mr .tcol:has(.card) .tcol-empty { display: none; }

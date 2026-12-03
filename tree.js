@@ -68,7 +68,7 @@
   //   rootTitle: label of the root in the trail and map;  foldRoot: the root's branches always fold;
   //   answer(turn): Element showing a saved answer (cached here per turn);
   //   tools(node): extra buttons under an answer;  quick: [[label, question], ...];
-  //   ask(parentId, question, quote);  retry(node);  canAsk(): bool;
+  //   ask(parentId, question, quote, mod);  retry(node);  canAsk(): bool;  placeholder: text in an ask box;
   //   state(node): "running" | "queued" | "";  focus: id or null at start;  onFocus(id);
   //   optional: text(el, s) draws a question or label (default: plain text); noAnswer(node): why a question has
   //   no answer; stop(node): a Stop button under a running answer.
@@ -106,15 +106,16 @@
     function askForm(id) {
       const f = h("form", "tq-ask"), ta = h("textarea"), send = btn("tq-btn primary", "Ask");
       if (asking === key(id) && quote) f.append(h("span", "tq-quote", "«" + quote + "»"));
-      ta.rows = 1; ta.placeholder = asking === key(id) && quote ? "Ask about this passage…" : "Ask from here…";
+      ta.rows = 1; ta.placeholder = asking === key(id) && quote ? "Ask about this passage…"
+        : (typeof opts.placeholder === "function" ? opts.placeholder(id) : opts.placeholder) || "Ask from here…";
       ta.setAttribute("aria-label", "Ask a question from this answer");
-      const go = () => {
+      const go = (mod) => {   // mod: ⌘ or Ctrl was held (Margin asks for a plot then)
         const q = ta.value.trim(); if (!q) return;
         const qt = asking === key(id) ? quote : null;
         ta.value = ""; asking = quote = null;
-        opts.ask(id, q, qt);
+        opts.ask(id, q, qt, !!mod);
       };
-      ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); } };
+      ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(e.metaKey || e.ctrlKey); } };
       f.onsubmit = (e) => { e.preventDefault(); go(); };
       const row = h("div", "tq-row", send);
       if (asking === key(id)) { row.append(btn("tq-btn", "Cancel", () => { asking = quote = null; redraw(); })); setTimeout(() => ta.focus({ preventScroll: true })); }
@@ -157,7 +158,7 @@
 
     // Nested look: one follow-up continues flat, two or more fold into rows.
     function nested(n, skipQ) {
-      const w = h("div", "tq-node", ...body(n, skipQ, false));
+      const w = h("div", "tq-node", ...body(n, skipQ, n.id === cur()));   // the answer in focus keeps its ask box open
       w.dataset.node = n.id;
       w.append(...children(n.id, false));
       return w;
