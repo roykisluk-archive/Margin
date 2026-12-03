@@ -325,6 +325,7 @@ details.tq-branch > .tq-node { padding: 6px 0 10px 8px; }
 .tq-blist { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
 .tq-blist button { display: flex; gap: 8px; align-items: baseline; text-align: left; border: 1px solid var(--line); background: var(--tq-bg); color: inherit; border-radius: 8px; padding: 5px 10px; font: inherit; cursor: pointer; }
 .tq-blist button.on { border-color: var(--accent); background: var(--accent-soft); }
+.tq-map { overflow: hidden; }
 .tq-map ul { list-style: none; margin: 0; padding-left: 12px; border-left: 1px solid var(--line); }
 .tq-map > ul { padding-left: 0; border: 0; }
 .tq-map button { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--muted); padding: 3px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: inherit; font-size: 13px; cursor: pointer; }
