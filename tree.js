@@ -225,16 +225,22 @@
     const short = (n) => (n.q ? (n.q.quote ? "«" + n.q.quote + "» " : "") + (n.q.content || "") : "(answer)");
 
     // Select words inside an answer: a floating button opens that answer's ask box with the passage quoted.
-    el.addEventListener("pointerup", () => setTimeout(() => {
+    // selectionchange too: on a touch screen the selection settles after the finger lifts.
+    let selTimer = null;
+    document.addEventListener("selectionchange", () => { clearTimeout(selTimer); selTimer = setTimeout(onSelect, 300); });
+    el.addEventListener("pointerup", () => setTimeout(onSelect));
+    function onSelect() {
       const sel = getSelection(), text = sel && sel.toString().trim();
-      const a = text && sel.anchorNode && sel.anchorNode.parentElement && sel.anchorNode.parentElement.closest(".tq-ans[data-tq], [data-tq-root]");
-      if (!a || !el.contains(a) || !opts.canAsk()) return hideSel();
+      if (!text) return hideSel();
+      const a = sel.anchorNode && sel.anchorNode.parentElement && sel.anchorNode.parentElement.closest(".tq-ans[data-tq], [data-tq-root]");
+      if (!a || !el.contains(a)) return;   // another view's selection, or not in an answer
+      if (!opts.canAsk()) return hideSel();
       const n = a.dataset.tqRoot ? { id: "@root" } : [...tree.nodes.values()].find((x) => x.a && x.a.id === a.dataset.tq);
       if (!n) return hideSel();
       const r = sel.getRangeAt(0).getBoundingClientRect(), b = selBtn();
       b.hidden = false; b.style.left = Math.max(8, r.left) + "px"; b.style.top = r.bottom + 6 + "px";
       b.onclick = () => { asking = n.id; quote = text.slice(0, 300); hideSel(); sel.removeAllRanges(); redraw(); };
-    }));
+    }
 
     return {
       el,

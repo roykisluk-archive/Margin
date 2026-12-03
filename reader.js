@@ -1,7 +1,8 @@
 // Margin's reader as one unit. MarginReader.mount(element, options) builds the whole reader inside element and
 // returns its controls. Standalone Margin (index.html) mounts it on the full page; Carrel mounts it beside its list.
 // Options (all default true): picker (paper list and Open PDF), notesList, back (a Back link from #back=),
-// title (set document.title). The page loads marked, DOMPurify and MathJax; pdf.js is loaded here if missing.
+// title (set document.title). Also: column() says whether to show the box's tree in a column beside the paper
+// (default: when there is room); onChange() is called when the notes or the box in focus change. The page loads marked, DOMPurify and MathJax; pdf.js is loaded here if missing.
 (function (root) {
 "use strict";
 /* open-hash:start */
@@ -1432,7 +1433,8 @@ function mount(host, opts) {
   function setLayout() {
     host.classList.toggle("narrow", host.clientWidth <= 820);
     const side = host.classList.contains("no-side") || host.classList.contains("narrow") ? 0 : $("side").getBoundingClientRect().width;
-    const wide = host.clientWidth - side >= 960;   // room for the paper and a column; an upright iPad gets floating cards
+    // room for the paper and a column (an upright iPad gets floating cards); a host page may decide instead
+    const wide = opts.column ? !!opts.column() : host.clientWidth - side >= 960;
     if (wide !== host.classList.contains("wide")) {
       host.classList.toggle("wide", wide); $("tcol").hidden = !wide;
       if (wide) for (const id of [...S.openIds]) if (id !== S.activeId) closeCard(S.notes.get(id));
